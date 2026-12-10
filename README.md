@@ -1,9 +1,171 @@
 # Book Loan Manager
 
-Small Python CLI application to manage books, readers, loans, returns, and Markdown loan reports.
+A lightweight Python CLI application for managing books, readers, loans and returns in a small library.
 
-## Project Documentation
-- **Requirements specification:** See [`requirements.md`](requirements.md)
-- **Team workflow & GitFlow guide (ES / EN):** See [`TEAM_GUIDE.md`](TEAM_GUIDE.md) (in `develop`)
+The application provides a numbered terminal menu, local JSON persistence and Markdown loan report generation.
 
-> *Note: Build, run, test, and Docker commands will be added here by the coding agent during implementation.*
+## 1. Project Overview
+
+**Book Loan Manager** is designed for librarians and managers of small libraries, university departments, classrooms or reading clubs.
+
+Its purpose is to simplify book catalog management, reader registration and loan tracking through a simple command-line interface.
+
+## 2. Features
+
+### Version 1.0 — Initial Release
+
+- **Book Management:** Register and list books.
+- **Reader Management:** Register readers with automatically generated IDs.
+- **Loan Management:** Register loans and process book returns.
+- **Availability Tracking:** Automatically update available book copies.
+- **Loan Restrictions:** Enforce maximum active loans and overdue restrictions.
+- **Overdue Tracking:** List overdue loans using a configurable reference date.
+- **JSON Persistence:** Store books, readers and loans locally.
+- **Markdown Reports:** Export loan reports containing book, reader, contact and loan information.
+
+### Version 1.1 — Incremental Update
+
+- **Due-Soon Alerts:** Identify active loans due within the next three days.
+- **Reader Summary:** Display each reader's active loans and overdue loan count.
+- **Enhanced Reports:** Include the `Due Soon` status in exported Markdown reports.
+
+## 3. Technical Stack
+
+| Component | Technology |
+|---|---|
+| Programming Language | Python 3.12 |
+| Interface | Command-Line Interface (CLI) |
+| Dependencies | Python Standard Library |
+| Persistence | JSON files |
+| Testing | Python unittest |
+| Containerization | Docker |
+| Documentation | Markdown |
+| Version Control | Git and GitHub |
+
+No third-party Python packages are required.
+
+## 4. Project Architecture
+
+The application follows a modular architecture:
+
+| Module | Responsibility |
+|---|---|
+| `main.py` | Application initialization and execution |
+| `models.py` | Book, Reader and Loan data models |
+| `repositories.py` | JSON persistence and data access |
+| `services.py` | Business logic and validation |
+| `cli.py` | Terminal menus and user interaction |
+
+The architecture follows relevant SOLID principles and uses lightweight design patterns to maintain separation of responsibilities and testability.
+
+## 5. Data Persistence
+
+Application data is stored in three JSON files:
+
+```text
+data/
+├── books.json
+├── readers.json
+└── loans.json
+```
+
+The data directory can be configured through the `BOOK_LOAN_DATA_DIR` environment variable.
+
+By default, the application uses `data/`.
+
+Missing directories and JSON files are automatically initialized with empty collections.
+
+Malformed existing JSON files must produce a clear error without overwriting existing data.
+
+## 6. Business Rules
+
+The application enforces the following restrictions:
+
+- A reader can have a maximum of **4 active loans**.
+- Readers with overdue loans cannot borrow additional books.
+- Books cannot be borrowed when no copies are available.
+- Duplicate ISBNs and reader email addresses are rejected.
+- Returned loans cannot be returned again.
+- Loan dates and return dates must satisfy the specified date validation rules.
+- Invalid operations must not modify stored JSON data.
+
+### Date-based statuses
+
+- **Active:** A loan has not been returned and is not overdue.
+- **Overdue:** An active loan has passed its due date.
+- **Due Soon:** An active loan is due within the next three days (v1.1).
+- **Returned:** The loan has a recorded return date.
+
+Date calculations support an optional reference date to ensure deterministic testing.
+
+## 7. Project Documentation
+
+- [`requirements.md`](requirements.md) — Complete functional and technical requirements.
+- [`implementation-plan.md`](implementation-plan.md) — Architecture, module responsibilities, SOLID principles and development plan.
+- [`TEAM_GUIDE.md`](TEAM_GUIDE.md) — Team responsibilities and GitFlow workflow (available in `develop`).
+
+## 8. Testing
+
+The project uses Python's built-in `unittest` framework.
+
+Run the complete test suite with:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Tests cover:
+
+- Data validation.
+- Book and reader registration.
+- Loan registration and returns.
+- Loan restrictions.
+- JSON persistence.
+- Overdue and due-soon calculations.
+- Markdown report generation.
+
+## 9. Docker
+
+The application is designed to run inside Docker.
+
+A persistent volume must be mounted to preserve application data when containers are removed and replaced.
+
+Example volume configuration:
+
+```bash
+docker run -v book_data:/app/data book-loan-manager
+```
+
+The actual Docker build and execution commands will be documented once the Dockerfile and application entry point have been generated and verified.
+
+## 10. Development Workflow
+
+The team follows GitFlow:
+
+- `main`: Stable releases.
+- `develop`: Integration branch.
+- `feature/*`: New functionality.
+- `hotfix/*`: Corrections to released defects.
+
+The initial release is tagged `v1.0`.
+
+The REQ-06 implementation is developed separately on a feature branch and included in the subsequent `v1.1` release.
+
+AI-assisted code generation is performed using Antigravity CLI (`agy`), with independent code review and testing.
+
+## 11. Project Goals
+
+The project aims to demonstrate:
+
+- Requirements specification and software planning.
+- AI-assisted software development.
+- Modular architecture and SOLID principles.
+- Automated testing and validation.
+- Docker packaging and persistent storage.
+- GitFlow collaboration and version management.
+- Critical evaluation of AI-generated code.
+
+---
+
+**Book Loan Manager**  
+*Professional Skills for Engineers (HPI) — Unit 3.6*
