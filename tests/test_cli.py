@@ -4,9 +4,16 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from src.cli import BookLoanCLI
-from src.repositories import JsonBookRepository, JsonLoanRepository, JsonReaderRepository
+from src.main import main
+from src.repositories import (
+    DATA_DIR_ENV_VAR,
+    JsonBookRepository,
+    JsonLoanRepository,
+    JsonReaderRepository,
+)
 from src.services import LibraryService
 
 
@@ -85,6 +92,29 @@ class TestBookLoanCLI(unittest.TestCase):
         self.assertIn("Error: Publication year must be an integer.", joined)
         self.assertIn("Error: Unknown reader_id: 'R-999'.", joined)
         self.assertEqual(self.service.list_all_books(), [])
+
+    def test_main_starts_and_exits_cleanly_using_env_data_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as env_dir:
+            outputs: list[str] = []
+            inputs = iter(["0"])
+            with patch.dict(os.environ, {DATA_DIR_ENV_VAR: env_dir}, clear=False):
+                exit_code = main(
+                    input_fn=lambda _prompt: next(inputs),
+                    output_fn=outputs.append,
+                )
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Goodbye.", "\n".join(outputs))
+            self.assertTrue((Path(env_dir) / "books.json").exists())
+
+    def test_main_aborts_safely_on_corrupted_json(self) -> None:
+        with tempfile.TemporaryDirectory() as bad_dir:
+            bad_file = Path(bad_dir) / "loans.json"
+            bad_file.write_text("{broken json", encoding="utf-8")
+            errors: list[str] = []
+            exit_code = main(data_dir=bad_dir, error_fn=errors.append)
+            self.assertEqual(exit_code, 1)
+            self.assertTrue(any("Malformed JSON" in err for err in errors))
+            self.assertEqual(bad_file.read_text(encoding="utf-8"), "{broken json")
 
 
 if __name__ == "__main__":
