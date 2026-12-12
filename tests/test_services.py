@@ -159,6 +159,40 @@ class TestLibraryService(unittest.TestCase):
         overdue = self.service.list_overdue_loans(reference_date="2026-12-12")
         self.assertEqual([loan.loan_id for loan in overdue], ["L-001"])
 
+    def test_ac05_export_markdown_report_with_statuses_and_contact_details(self) -> None:
+        self.service.register_book("978-0-13-235088-4", "Clean Code", "Robert C. Martin", 2008, "complete", 3)
+        reader = self.service.register_reader("Ana Lopez", "ana@uni.edu", "+34600111222")
+
+        # L-001: Overdue on 2026-12-12
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
+        # L-002: Active on 2026-12-12
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-05", "2026-12-15", reference_date="2026-12-05")
+        # L-003: Returned
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
+        self.service.return_book("L-003", "2026-12-08")
+
+        report_path = Path(self.tmp_dir.name) / "reports" / "loan_report.md"
+        written_path = self.service.export_loan_report(
+            reference_date="2026-12-12",
+            output_path=report_path,
+        )
+        self.assertEqual(written_path, report_path)
+        content = report_path.read_text(encoding="utf-8")
+
+        self.assertIn("# Loan Report", content)
+        self.assertIn("Reference date: 2026-12-12", content)
+        self.assertIn("| L-001 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-01 | 2026-12-10 | - | Overdue |", content)
+        self.assertIn("| L-002 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-05 | 2026-12-15 | - | Active |", content)
+        self.assertIn("| L-003 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-01 | 2026-12-10 | 2026-12-08 | Returned |", content)
+        self.assertNotIn("Due Soon", content)
+
+    def test_export_markdown_report_when_empty(self) -> None:
+        report_path = Path(self.tmp_dir.name) / "empty_report.md"
+        self.service.export_loan_report(reference_date="2026-12-12", output_path=report_path)
+        content = report_path.read_text(encoding="utf-8")
+        self.assertIn("Reference date: 2026-12-12", content)
+        self.assertIn("No loans recorded.", content)
+
 
 if __name__ == "__main__":
     unittest.main()

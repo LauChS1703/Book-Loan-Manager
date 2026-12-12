@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 import re
 from typing import Iterable
 
@@ -14,9 +15,20 @@ from src.models import (
     validate_email,
     validate_non_empty_str,
 )
-from src.repositories import BookRepository, LoanRepository, ReaderRepository
+from src.repositories import (
+    BookRepository,
+    LoanRepository,
+    ReaderRepository,
+    atomic_write_text,
+)
 
 MAX_ACTIVE_LOANS = 4
+DEFAULT_REPORT_PATH = Path("reports") / "loan_report.md"
+
+
+def _escape_markdown_cell(value: str) -> str:
+    """Escape pipe characters so table cells remain valid Markdown."""
+    return value.replace("|", "\\|")
 
 
 def _resolve_reference_date(reference_date: str | date | None) -> date:
@@ -230,3 +242,58 @@ class LibraryService:
         """Return all active loans that are overdue as of reference_date."""
         ref_date = _resolve_reference_date(reference_date)
         return [loan for loan in self.loan_repo.get_all() if loan.is_overdue(ref_date)]
+
+    def export_loan_report(
+        self,
+        reference_date: str | date | None = None,
+        output_path: str | Path | None = None,
+    ) -> Path:
+        """Export a Markdown report of all loans to reports/loan_report.md or output_path."""
+        ref_date = _resolve_reference_date(reference_date)
+        target_path = Path(output_path) if output_path is not None else DEFAULT_REPORT_PATH
+
+        books_by_isbn = {book.isbn: book for book in self.book_repo.get_all()}
+        readers_by_id = {reader.reader_id: reader for reader in self.reader_repo.get_all()}
+        loans = sorted(self.loan_repo.get_all(), key=lambda loan: loan.loan_id)
+
+        lines = [
+            "# Loan Report",
+            "",
+            f"Reference date: {ref_date.isoformat()}",
+            "",
+        ]
+        if not loans:
+            lines.append("No loans recorded.")
+        else:
+            lines.extend(
+                [
+                    "| Loan ID | Book Title | ISBN | Reader Name | Reader ID | Email | Phone | Loan Date | Due Date | Return Date | Status |",
+                    "|---|---|---|---|---|---|---|---|---|---|---|",
+                ]
+            )
+            for loan in loans:
+                book = books_by_isbn.get(loan.isbn)
+                reader = readers_by_id.get(loan.reader_id)
+                book_title = book.title if book is not None else "Unknown Book"
+                reader_name = reader.full_name if reader is not None else "Unknown Reader"
+                reader_email = reader.email if reader is not None else "-"
+                reader_phone = reader.phone if reader is not None else "-"
+                return_display = loan.return_date if loan.return_date is not None else "-"
+                row = [
+                    loan.loan_id,
+                    book_title,
+                    loan.isbn,
+                    reader_name,
+                    loan.reader_id,
+                    reader_email,
+                    reader_phone,
+                    loan.loan_date,
+                    loan.due_date,
+                    return_display,
+                    loan.status(ref_date),
+                ]
+                escaped = " | ".join(_escape_markdown_cell(cell) for cell in row)
+                lines.append(f"| {escaped} |")
+
+        atomic_write_text(target_path, "\n".join(lines) + "\n")
+        return target_path
