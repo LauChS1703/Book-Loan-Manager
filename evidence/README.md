@@ -1,0 +1,34 @@
+# Evidence — Book Loan Manager (HPI Unit 3.6)
+
+This folder keeps the real evidence of how the project was specified, planned, built with Antigravity CLI (`agy`), verified and released. It is the source for the critical report and the presentation.
+
+**Rules**
+
+- Only real evidence: commands, outputs, screenshots, prompts and agent responses that actually happened. Nothing is invented.
+- Keep what went well and what went wrong.
+- File names start with the date and an order number: `YYYY-MM-DD_NN_short-description.ext`.
+- Each entry in the index says who performed the action (Person 1–5 or the agent).
+
+**Team roles:** Person 1 – Requirements & GitFlow · Person 2 – Plan & SOLID audit · Person 3 – Implementation with `agy` · Person 4 – Docker & tests · Person 5 – v1.1, report & slides (see `TEAM_GUIDE.md`).
+
+## Folders
+
+| Folder | Phase | Content |
+|---|---|---|
+| `01-requirements/` | Specify | Evidence about `requirements.md` and its revisions. |
+| `02-plan/` | Plan | Reviews and corrections of `implementation-plan.md`. |
+| `03-agent-v1.0/` | Delegate | Prompts sent to `agy`, agent responses, test outputs and manual changes for v1.0. |
+| `04-docker/` | Package & verify | `docker build`/`run` outputs, tests inside Docker, acceptance checks AC-01 to AC-06, persistence check. |
+| `05-gitflow/` | GitFlow | Branches, commits, pull requests, reviews, tags and deviations from GitFlow. |
+| `06-v1.1/` | Change | REQ-06 implemented in a new branch and the v1.1 release. |
+
+## Index
+
+| Date | File | Phase | Performed by | Description |
+|---|---|---|---|---|
+| 2026-12-10 | `05-gitflow/2026-12-10_01_plan-and-readme-pushed-to-main.png` | GitFlow | Person 2 (captured by Person 1) | **GitFlow deviation:** `implementation-plan.md` and `README.md` were pushed directly to `main` (commits `977ba03`, `faec47b`) instead of a feature branch created from `develop`. |
+| 2026-12-10 | `05-gitflow/2026-12-10_02_plan-and-readme-pushed-to-main-partial-view.png` | GitFlow | Person 2 (captured by Person 1) | Partial view of the same deviation. |
+| 2026-12-10 | `05-gitflow/2026-12-10_03_compare-develop-main-before-pr1.png` | GitFlow | Person 1 | Comparison `base: develop ← compare: main` before PR #1: 4 commits on `main` not in `develop` (`23a9d2c`, `c96afda` on `README.md` by Person 1; `977ba03`, `faec47b` by Person 2) and a merge conflict in `README.md`. Resolved in PR #1 (`chore: sync develop with main`, merge commit `a07318b`). |
+| 2026-12-10 | `02-plan/` (PDF pending) | Plan | Person 1 | Review of `implementation-plan.md` (`revision_persona2_plan_es.pdf`) asking for 4 adjustments before implementation. |
+| 2026-12-10 | Commit `08d73b2`, PR #2 | Plan | Person 3 (requested by Person 1) | The 4 adjustments were applied in `feature/update-plan` (steps linked to REQ-01–REQ-05, REQ-06 out of v1.0 scope, full test command, `Reader` entity, `reference_date`, Markdown report, `BOOK_LOAN_DATA_DIR`). |
+| 2026-12-11 | Merge commit `2d6a101` | Plan / GitFlow | Person 1 | PR #2 reviewed and merged into `develop`. Implementation can start. |
