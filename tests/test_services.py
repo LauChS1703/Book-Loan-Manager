@@ -160,16 +160,20 @@ class TestLibraryService(unittest.TestCase):
         self.assertEqual([loan.loan_id for loan in overdue], ["L-001"])
 
     def test_ac05_export_markdown_report_with_statuses_and_contact_details(self) -> None:
-        self.service.register_book("978-0-13-235088-4", "Clean Code", "Robert C. Martin", 2008, "complete", 3)
+        self.service.register_book("978-0-13-235088-4", "Clean Code", "Robert C. Martin", 2008, "complete", 5)
         reader = self.service.register_reader("Ana Lopez", "ana@uni.edu", "+34600111222")
 
         # L-001: Overdue on 2026-12-12
         self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
-        # L-002: Active on 2026-12-12
-        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-05", "2026-12-15", reference_date="2026-12-05")
+        # L-002: Active on 2026-12-12 (4 days remaining)
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-05", "2026-12-16", reference_date="2026-12-05")
         # L-003: Returned
         self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
         self.service.return_book("L-003", "2026-12-08")
+        # L-004: Due Soon on 2026-12-12 (3 days remaining)
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-05", "2026-12-15", reference_date="2026-12-05")
+        # L-005: Due Soon on 2026-12-12 (0 days remaining)
+        self.service.register_loan("978-0-13-235088-4", reader.reader_id, "2026-12-05", "2026-12-12", reference_date="2026-12-05")
 
         report_path = Path(self.tmp_dir.name) / "reports" / "loan_report.md"
         written_path = self.service.export_loan_report(
@@ -182,9 +186,10 @@ class TestLibraryService(unittest.TestCase):
         self.assertIn("# Loan Report", content)
         self.assertIn("Reference date: 2026-12-12", content)
         self.assertIn("| L-001 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-01 | 2026-12-10 | - | Overdue |", content)
-        self.assertIn("| L-002 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-05 | 2026-12-15 | - | Active |", content)
+        self.assertIn("| L-002 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-05 | 2026-12-16 | - | Active |", content)
         self.assertIn("| L-003 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-01 | 2026-12-10 | 2026-12-08 | Returned |", content)
-        self.assertNotIn("Due Soon", content)
+        self.assertIn("| L-004 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-05 | 2026-12-15 | - | Due Soon |", content)
+        self.assertIn("| L-005 | Clean Code | 978-0-13-235088-4 | Ana Lopez | R-001 | ana@uni.edu | +34600111222 | 2026-12-05 | 2026-12-12 | - | Due Soon |", content)
 
     def test_export_markdown_report_when_empty(self) -> None:
         report_path = Path(self.tmp_dir.name) / "empty_report.md"
@@ -192,6 +197,73 @@ class TestLibraryService(unittest.TestCase):
         content = report_path.read_text(encoding="utf-8")
         self.assertIn("Reference date: 2026-12-12", content)
         self.assertIn("No loans recorded.", content)
+
+    def test_req06_list_due_soon_loans_boundaries_and_sorting(self) -> None:
+        self.service.register_book("111", "Book", "Author", 2020, "pocket", 10)
+        r1 = self.service.register_reader("Ana", "ana@uni.edu", "+34600111222")
+        r2 = self.service.register_reader("Luis", "luis@uni.edu", "+34600111333")
+
+        # L-001: 3 days remaining (included)
+        self.service.register_loan("111", r1.reader_id, "2026-12-01", "2026-12-15", reference_date="2026-12-01")
+        # L-002: 4 days remaining (excluded)
+        self.service.register_loan("111", r1.reader_id, "2026-12-01", "2026-12-16", reference_date="2026-12-01")
+        # L-003: 0 days remaining (included, earlier due_date than L-001)
+        self.service.register_loan("111", r2.reader_id, "2026-12-01", "2026-12-12", reference_date="2026-12-01")
+        # L-004: 3 days remaining (same due_date as L-001, higher loan_id)
+        self.service.register_loan("111", r2.reader_id, "2026-12-01", "2026-12-15", reference_date="2026-12-01")
+        # L-005: overdue (excluded)
+        self.service.register_loan("111", r1.reader_id, "2026-12-01", "2026-12-11", reference_date="2026-12-01")
+        # L-006: returned even though due in 1 day (excluded)
+        self.service.register_loan("111", r2.reader_id, "2026-12-01", "2026-12-13", reference_date="2026-12-01")
+        self.service.return_book("L-006", "2026-12-10")
+
+        due_soon = self.service.list_due_soon_loans(reference_date="2026-12-12")
+        self.assertEqual([loan.loan_id for loan in due_soon], ["L-003", "L-001", "L-004"])
+
+        with self.assertRaises(ValueError):
+            self.service.list_due_soon_loans(reference_date="2026-02-30")
+
+    def test_req06_due_soon_loans_do_not_block_borrowing(self) -> None:
+        self.service.register_book("111", "Book", "Author", 2020, "pocket", 5)
+        reader = self.service.register_reader("Ana", "ana@uni.edu", "+34600111222")
+
+        # 0 days remaining and 3 days remaining
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-12", reference_date="2026-12-01")
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-15", reference_date="2026-12-01")
+
+        # Borrowing on 2026-12-12 is still allowed
+        third = self.service.register_loan("111", reader.reader_id, "2026-12-12", "2026-12-20", reference_date="2026-12-12")
+        self.assertEqual(third.loan_id, "L-003")
+
+    def test_req06_get_reader_summary_counts_and_validation(self) -> None:
+        self.service.register_book("111", "Book", "Author", 2020, "pocket", 6)
+        reader = self.service.register_reader("Ana", "ana@uni.edu", "+34600111222")
+
+        # Empty summary
+        empty_summary = self.service.get_reader_summary(reader.reader_id, reference_date="2026-12-12")
+        self.assertEqual(empty_summary.reader, reader)
+        self.assertEqual(empty_summary.active_loans_count, 0)
+        self.assertEqual(empty_summary.overdue_loans_count, 0)
+
+        # L-001: active (4 days)
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-16", reference_date="2026-12-01")
+        # L-002: active and due soon (0 days)
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-12", reference_date="2026-12-01")
+        # L-003: active and overdue
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
+        # L-004: returned (should not count as active or overdue)
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-05", reference_date="2026-12-01")
+        self.service.return_book("L-004", "2026-12-04")
+
+        summary = self.service.get_reader_summary(reader.reader_id, reference_date="2026-12-12")
+        self.assertEqual(summary.reader, reader)
+        self.assertEqual(summary.active_loans_count, 3)
+        self.assertEqual(summary.overdue_loans_count, 1)
+
+        with self.assertRaises(ValueError):
+            self.service.get_reader_summary("R-999", reference_date="2026-12-12")
+        with self.assertRaises(ValueError):
+            self.service.get_reader_summary(reader.reader_id, reference_date="invalid-date")
 
 
 if __name__ == "__main__":

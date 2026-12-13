@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 import re
@@ -24,6 +25,15 @@ from src.repositories import (
 
 MAX_ACTIVE_LOANS = 4
 DEFAULT_REPORT_PATH = Path("reports") / "loan_report.md"
+
+
+@dataclass(frozen=True)
+class ReaderSummary:
+    """Summary of a reader's profile and active/overdue loan counts."""
+
+    reader: Reader
+    active_loans_count: int
+    overdue_loans_count: int
 
 
 def _escape_markdown_cell(value: str) -> str:
@@ -121,6 +131,26 @@ class LibraryService:
         if reader is None:
             raise ValueError(f"Unknown reader_id: '{cleaned_id}'.")
         return reader
+
+    def get_reader_summary(
+        self,
+        reader_id: str,
+        reference_date: str | date | None = None,
+    ) -> ReaderSummary:
+        """Return a reader along with their active and overdue loan counts."""
+        ref_date = _resolve_reference_date(reference_date)
+        reader = self.get_reader(reader_id)
+        active_loans = [
+            loan
+            for loan in self.loan_repo.get_all()
+            if loan.reader_id == reader.reader_id and loan.is_active()
+        ]
+        overdue_count = sum(1 for loan in active_loans if loan.is_overdue(ref_date))
+        return ReaderSummary(
+            reader=reader,
+            active_loans_count=len(active_loans),
+            overdue_loans_count=overdue_count,
+        )
 
     def register_loan(
         self,
@@ -242,6 +272,12 @@ class LibraryService:
         """Return all active loans that are overdue as of reference_date."""
         ref_date = _resolve_reference_date(reference_date)
         return [loan for loan in self.loan_repo.get_all() if loan.is_overdue(ref_date)]
+
+    def list_due_soon_loans(self, reference_date: str | date | None = None) -> list[Loan]:
+        """Return all active loans due within DUE_SOON_DAYS, sorted by (due_date, loan_id)."""
+        ref_date = _resolve_reference_date(reference_date)
+        due_soon = [loan for loan in self.loan_repo.get_all() if loan.is_due_soon(ref_date)]
+        return sorted(due_soon, key=lambda loan: (loan.due_date, loan.loan_id))
 
     def export_loan_report(
         self,

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Callable
 
-from src.models import Book
+from src.models import Book, Loan
 from src.repositories import RepositoryError
 from src.services import LibraryService
 
 MENU_TEXT = """
-=== Book Loan Manager (v1.0) ===
+=== Book Loan Manager (v1.1) ===
 1. Register book
 2. List all books
 3. List available books
@@ -20,6 +20,7 @@ MENU_TEXT = """
 8. Return book
 9. List overdue loans
 10. Export Markdown loan report
+11. Due-soon loan alerts
 0. Exit
 """.strip()
 
@@ -47,6 +48,7 @@ class BookLoanCLI:
             "8": self._return_book,
             "9": self._list_overdue_loans,
             "10": self._export_loan_report,
+            "11": self._list_due_soon_loans,
         }
 
     def run(self) -> None:
@@ -66,7 +68,7 @@ class BookLoanCLI:
 
             action = self._actions.get(choice)
             if action is None:
-                self._output("Invalid option. Please enter a number from 0 to 10.")
+                self._output("Invalid option. Please enter a number from 0 to 11.")
                 continue
 
             try:
@@ -99,6 +101,23 @@ class BookLoanCLI:
             self._output(
                 f"{book.isbn} | {book.title} by {book.author} ({book.publication_year}, "
                 f"{book.edition}) | available: {book.available_copies}/{book.total_copies}"
+            )
+
+    def _print_loans(
+        self,
+        loans: list[Loan],
+        empty_message: str,
+        header: str | None = None,
+    ) -> None:
+        if not loans:
+            self._output(empty_message)
+            return
+        if header is not None:
+            self._output(header)
+        for loan in loans:
+            self._output(
+                f"{loan.loan_id} | ISBN: {loan.isbn} | Reader: {loan.reader_id} | "
+                f"Loan: {loan.loan_date} | Due: {loan.due_date}"
             )
 
     def _register_book(self) -> None:
@@ -137,8 +156,15 @@ class BookLoanCLI:
     def _view_reader(self) -> None:
         reader_id = self._prompt("Reader ID")
         reader = self.service.get_reader(reader_id)
+        reference_date = self._prompt_optional_date()
+        summary = self.service.get_reader_summary(reader.reader_id, reference_date=reference_date)
         self._output(
-            f"{reader.reader_id} | {reader.full_name} | {reader.email} | {reader.phone}"
+            f"{summary.reader.reader_id} | {summary.reader.full_name} | "
+            f"{summary.reader.email} | {summary.reader.phone}"
+        )
+        self._output(
+            f"Active loans: {summary.active_loans_count} | "
+            f"Overdue loans: {summary.overdue_loans_count}"
         )
 
     def _register_loan(self) -> None:
@@ -159,14 +185,16 @@ class BookLoanCLI:
     def _list_overdue_loans(self) -> None:
         reference_date = self._prompt_optional_date()
         overdue = self.service.list_overdue_loans(reference_date)
-        if not overdue:
-            self._output("No overdue loans.")
-            return
-        for loan in overdue:
-            self._output(
-                f"{loan.loan_id} | ISBN: {loan.isbn} | Reader: {loan.reader_id} | "
-                f"Loan: {loan.loan_date} | Due: {loan.due_date}"
-            )
+        self._print_loans(overdue, "No overdue loans.")
+
+    def _list_due_soon_loans(self) -> None:
+        reference_date = self._prompt_optional_date()
+        due_soon = self.service.list_due_soon_loans(reference_date)
+        self._print_loans(
+            due_soon,
+            "No loans due soon.",
+            header="ALERT: Loans due within 3 days:",
+        )
 
     def _export_loan_report(self) -> None:
         reference_date = self._prompt_optional_date()
