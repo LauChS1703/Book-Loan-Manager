@@ -1,5 +1,6 @@
 """Integration tests for BookLoanCLI and LibraryService."""
 
+from datetime import date
 import os
 from pathlib import Path
 import tempfile
@@ -52,7 +53,7 @@ class TestBookLoanCLI(unittest.TestCase):
                 [
                     "1", "978-0-13-235088-4", "Clean Code", "Robert C. Martin", "2008", "complete", "2",
                     "4", "Ana Lopez", "ana@uni.edu", "+34600111222",
-                    "6", "R-001",
+                    "6", "R-001", "",
                     "7", "978-0-13-235088-4", "R-001", "2026-12-01", "2026-12-10", "2026-12-01",
                     "9", "2026-12-12",
                     "10", "2026-12-12",
@@ -65,6 +66,7 @@ class TestBookLoanCLI(unittest.TestCase):
             self.assertIn("Book registered: Clean Code (978-0-13-235088-4)", joined)
             self.assertIn("Reader registered: R-001 - Ana Lopez", joined)
             self.assertIn("R-001 | Ana Lopez | ana@uni.edu | +34600111222", joined)
+            self.assertIn("Active loans: 0 | Overdue loans: 0", joined)
             self.assertIn("Loan registered: L-001 (due 2026-12-10)", joined)
             self.assertIn("L-001 | ISBN: 978-0-13-235088-4 | Reader: R-001", joined)
             self.assertIn("Report exported to reports/loan_report.md", joined)
@@ -88,10 +90,50 @@ class TestBookLoanCLI(unittest.TestCase):
             ]
         )
         joined = "\n".join(outputs)
-        self.assertIn("Invalid option. Please enter a number from 0 to 10.", joined)
+        self.assertIn("Invalid option. Please enter a number from 0 to 11.", joined)
         self.assertIn("Error: Publication year must be an integer.", joined)
         self.assertIn("Error: Unknown reader_id: 'R-999'.", joined)
         self.assertEqual(self.service.list_all_books(), [])
+
+    def test_req06_cli_due_soon_alerts_and_reader_summary(self) -> None:
+        self.service.register_book("111", "Book One", "Author", 2020, "pocket", 5)
+        reader = self.service.register_reader("Ana Lopez", "ana@uni.edu", "+34600111222")
+
+        # L-001: overdue on 2026-12-12
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-10", reference_date="2026-12-01")
+        # L-002: due in 3 days on 2026-12-12
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-15", reference_date="2026-12-01")
+        # L-003: due in 0 days on 2026-12-12
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-12", reference_date="2026-12-01")
+        # L-004: due in 4 days on 2026-12-12
+        self.service.register_loan("111", reader.reader_id, "2026-12-01", "2026-12-16", reference_date="2026-12-01")
+
+        # Verify no automatic alert on startup and check option 11 + option 6
+        outputs = self._run_cli(
+            [
+                "6", "R-001", "2026-12-12",
+                "11", "2026-12-12",
+                "11", "2026-12-01",
+                "0",
+            ]
+        )
+        joined = "\n".join(outputs)
+        self.assertIn("=== Book Loan Manager (v1.1) ===", joined)
+        self.assertIn("11. Due-soon loan alerts", joined)
+        self.assertIn("Active loans: 4 | Overdue loans: 1", joined)
+        self.assertIn("ALERT: Loans due within 3 days:", joined)
+        self.assertIn("L-003 | ISBN: 111 | Reader: R-001 | Loan: 2026-12-01 | Due: 2026-12-12", joined)
+        self.assertIn("L-002 | ISBN: 111 | Reader: R-001 | Loan: 2026-12-01 | Due: 2026-12-15", joined)
+        self.assertNotIn("L-001 | ISBN: 111", joined)
+        self.assertNotIn("L-004 | ISBN: 111", joined)
+        self.assertIn("No loans due soon.", joined)
+
+        # Verify no automatic startup alert even when a loan is due today
+        today_str = date.today().isoformat()
+        reader2 = self.service.register_reader("Luis Gomez", "luis@uni.edu", "+34600111333")
+        self.service.register_loan("111", reader2.reader_id, today_str, today_str, reference_date=today_str)
+        startup_only = self._run_cli(["0"])
+        self.assertNotIn("ALERT:", "\n".join(startup_only))
 
     def test_main_starts_and_exits_cleanly_using_env_data_dir(self) -> None:
         with tempfile.TemporaryDirectory() as env_dir:

@@ -25,9 +25,9 @@ Its purpose is to simplify book catalog management, reader registration and loan
 
 ### Version 1.1 — Incremental Update
 
-- **Due-Soon Alerts:** Identify active loans due within the next three days.
-- **Reader Summary:** Display each reader's active loans and overdue loan count.
-- **Enhanced Reports:** Include the `Due Soon` status in exported Markdown reports.
+- **Due-Soon Alerts (`REQ-06`):** Identify active loans due within the next three days (`0 <= (due_date - reference_date).days <= 3`) from menu option `11. Due-soon loan alerts` with an optional reference date.
+- **Reader Summary (`REQ-06`):** When consulting a reader via option `6. View reader by ID` (with an optional reference date), display their active loan count and overdue loan count.
+- **Enhanced Reports (`REQ-06`):** Include the `Due Soon` status in exported Markdown reports.
 
 ## 3. Technical Stack
 
@@ -91,10 +91,12 @@ The application enforces the following restrictions:
 
 ### Date-based statuses
 
-- **Active:** A loan has not been returned and is not overdue.
-- **Overdue:** An active loan has passed its due date.
-- **Due Soon:** An active loan is due within the next three days (v1.1).
+Status precedence for a loan evaluated at `reference_date` (defaulting to today):
+
 - **Returned:** The loan has a recorded return date.
+- **Overdue:** An active loan has passed its due date (`reference_date > due_date`).
+- **Due Soon:** An active loan is due within the next three days (`0 <= (due_date - reference_date).days <= 3`, v1.1).
+- **Active:** An active loan with more than three days remaining until its due date.
 
 Date calculations support an optional reference date to ensure deterministic testing.
 
@@ -111,6 +113,21 @@ Run the interactive CLI application from the repository root:
 ```bash
 python -m src.main
 ```
+
+The CLI (`v1.1`) provides a numbered menu (`0`–`11`):
+
+1. Register book
+2. List all books
+3. List available books
+4. Register reader
+5. List all readers
+6. View reader by ID *(prompts for an optional reference date and shows active and overdue loan counts)*
+7. Register loan
+8. Return book
+9. List overdue loans *(optional reference date)*
+10. Export Markdown loan report *(optional reference date)*
+11. Due-soon loan alerts *(optional reference date)*
+0. Exit
 
 Optionally, configure a custom JSON data directory:
 

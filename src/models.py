@@ -9,6 +9,7 @@ from typing import Any
 
 ALLOWED_EDITIONS = ("pocket", "special", "complete")
 MIN_PUBLICATION_YEAR = 1450
+DUE_SOON_DAYS = 3
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
 
@@ -250,12 +251,21 @@ class Loan:
             return False
         return reference_date > date.fromisoformat(self.due_date)
 
+    def is_due_soon(self, reference_date: date) -> bool:
+        """Return True if active and due within DUE_SOON_DAYS (0 to 3 days inclusive)."""
+        if self.return_date is not None:
+            return False
+        days_until_due = (date.fromisoformat(self.due_date) - reference_date).days
+        return 0 <= days_until_due <= DUE_SOON_DAYS
+
     def status(self, reference_date: date) -> str:
-        """Compute v1.0 loan status: Returned, Overdue, or Active."""
+        """Compute loan status: Returned, Overdue, Due Soon, or Active."""
         if self.return_date is not None:
             return "Returned"
         if self.is_overdue(reference_date):
             return "Overdue"
+        if self.is_due_soon(reference_date):
+            return "Due Soon"
         return "Active"
 
     def to_dict(self) -> dict[str, Any]:

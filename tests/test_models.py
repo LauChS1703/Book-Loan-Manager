@@ -91,9 +91,24 @@ class TestLoanModel(unittest.TestCase):
             due_date="2026-12-10",
         )
         self.assertTrue(loan.is_active())
+        # 4 days before due_date -> Active (not due soon, not overdue)
+        self.assertFalse(loan.is_overdue(date(2026, 12, 6)))
+        self.assertFalse(loan.is_due_soon(date(2026, 12, 6)))
+        self.assertEqual(loan.status(date(2026, 12, 6)), "Active")
+
+        # 3 days before due_date (upper limit) -> Due Soon
+        self.assertFalse(loan.is_overdue(date(2026, 12, 7)))
+        self.assertTrue(loan.is_due_soon(date(2026, 12, 7)))
+        self.assertEqual(loan.status(date(2026, 12, 7)), "Due Soon")
+
+        # 0 days before due_date (lower limit) -> Due Soon
         self.assertFalse(loan.is_overdue(date(2026, 12, 10)))
-        self.assertEqual(loan.status(date(2026, 12, 10)), "Active")
+        self.assertTrue(loan.is_due_soon(date(2026, 12, 10)))
+        self.assertEqual(loan.status(date(2026, 12, 10)), "Due Soon")
+
+        # Past due_date -> Overdue takes precedence over Due Soon
         self.assertTrue(loan.is_overdue(date(2026, 12, 12)))
+        self.assertFalse(loan.is_due_soon(date(2026, 12, 12)))
         self.assertEqual(loan.status(date(2026, 12, 12)), "Overdue")
 
         returned = Loan(
@@ -106,6 +121,8 @@ class TestLoanModel(unittest.TestCase):
         )
         self.assertFalse(returned.is_active())
         self.assertFalse(returned.is_overdue(date(2026, 12, 20)))
+        self.assertFalse(returned.is_due_soon(date(2026, 12, 10)))
+        self.assertEqual(returned.status(date(2026, 12, 10)), "Returned")
         self.assertEqual(returned.status(date(2026, 12, 20)), "Returned")
 
     def test_rejects_invalid_dates_and_ordering(self) -> None:
