@@ -104,11 +104,27 @@ Date calculations support an optional reference date to ensure deterministic tes
 - [`implementation-plan.md`](implementation-plan.md) — Architecture, module responsibilities, SOLID principles and development plan.
 - [`TEAM_GUIDE.md`](TEAM_GUIDE.md) — Team responsibilities and GitFlow workflow (available in `develop`).
 
-## 8. Testing
+## 8. Running and Testing Locally
 
-The project uses Python's built-in `unittest` framework.
+Run the interactive CLI application from the repository root:
 
-Run the complete test suite with:
+```bash
+python -m src.main
+```
+
+Optionally, configure a custom JSON data directory:
+
+```bash
+# Linux / macOS
+BOOK_LOAN_DATA_DIR=/path/to/data python -m src.main
+```
+
+```powershell
+# Windows PowerShell
+$env:BOOK_LOAN_DATA_DIR="path/to/data"; python -m src.main
+```
+
+The project uses Python's built-in `unittest` framework. Run the complete test suite from the repository root with:
 
 ```bash
 python -m unittest discover -s tests
@@ -121,22 +137,29 @@ Tests cover:
 - Loan registration and returns.
 - Loan restrictions.
 - JSON persistence.
-- Overdue and due-soon calculations.
+- Overdue calculations (and due-soon calculations in v1.1).
 - Markdown report generation.
+- CLI and entry point integration.
 
 ## 9. Docker
 
-The application is designed to run inside Docker.
-
-A persistent volume must be mounted to preserve application data when containers are removed and replaced.
-
-Example volume configuration:
+Build the Docker image from the repository root:
 
 ```bash
-docker run -v book_data:/app/data book-loan-manager
+docker build -t book-loan-manager .
 ```
 
-The actual Docker build and execution commands will be documented once the Dockerfile and application entry point have been generated and verified.
+Run the interactive CLI application inside Docker with a persistent data volume mounted at `/app/data` (`BOOK_LOAN_DATA_DIR=/app/data`):
+
+```bash
+docker run -it --rm -v book_data:/app/data book-loan-manager
+```
+
+Run the complete test suite inside Docker:
+
+```bash
+docker run --rm book-loan-manager python -m unittest discover -s tests
+```
 
 ## 10. Development Workflow
 

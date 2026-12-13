@@ -40,6 +40,11 @@ book-loan-manager/
 ├── data/
 │   └── .gitkeep
 │
+├── reports/
+│   └── .gitkeep
+│
+├── evidence/
+│
 ├── requirements.md
 ├── implementation-plan.md
 ├── README.md
@@ -52,7 +57,7 @@ book-loan-manager/
 | Module | Responsibility |
 |---|---|
 | `main.py` | Application entry point and initialization. |
-| `models.py` | Defines the main data entities, such as Book and Loan. |
+| `models.py` | Defines the data entities `Book`, `Reader` (with an auto-generated `reader_id`, e.g. `R-001`) and `Loan` (with an auto-generated `loan_id`, e.g. `L-001`). |
 | `services.py` | Implements application business rules and loan operations. |
 | `repositories.py` | Handles data storage and retrieval. |
 | `cli.py` | Handles console menus, user input and output. |
@@ -159,17 +164,26 @@ The following patterns are not necessary for the initial application:
 
 The implementation will follow small, ordered steps.
 
-| Step | Development task | Verification |
-|---|---|---|
-| 1 | Review `requirements.md` and identify ambiguities. | All requirements are understood. |
-| 2 | Define the data models. | Model tests pass. |
-| 3 | Define repository interfaces and local persistence. | Persistence tests pass. |
-| 4 | Implement business services. | Business logic tests pass. |
-| 5 | Implement the console interface. | CLI tests pass. |
-| 6 | Connect the application components. | Application starts and works correctly. |
-| 7 | Generate documentation and Dockerfile. | README and Docker configuration are complete. |
-| 8 | Run the complete test suite. | `python -m unittest` passes. |
-| 9 | Review the generated architecture. | No unnecessary complexity or duplicated logic. |
+| Step | Development task | Requirements | Verification |
+|---|---|---|---|
+| 1 | Read `requirements.md` and this plan and list any ambiguities before writing code. | All (v1.0) | Ambiguities answered and recorded in `evidence/`. |
+| 2 | Define the data models `Book`, `Reader` and `Loan` and their format validation (dates, publication year, email, phone, edition, copies). | REQ-01, REQ-02 | Model tests pass. |
+| 3 | Define the repository interfaces and the JSON persistence (`books.json`, `readers.json`, `loans.json`) in the directory set by `BOOK_LOAN_DATA_DIR` (default `data/`). | REQ-04 | Persistence tests pass using a temporary data directory. |
+| 4 | Implement the business services: catalogue, loans and returns, maximum of 4 active loans, overdue restriction, and listings of available books and overdue loans. Date-dependent operations accept an optional `reference_date`. | REQ-01, REQ-02, REQ-03 | Business logic tests pass (AC-01 to AC-04). |
+| 5 | Implement the Markdown loan report export to `reports/loan_report.md`. | REQ-05 | Report test passes (AC-05). |
+| 6 | Implement the console interface with a numbered menu that only calls service methods. | REQ-01 to REQ-05 | CLI tests pass. |
+| 7 | Connect the application components in `main.py`. | REQ-01 to REQ-05 | Application starts and the menu works correctly. |
+| 8 | Generate the README and the Dockerfile. | REQ-04 | README and Docker configuration are complete; data survives container replacement (AC-06). |
+| 9 | Run the complete test suite. | REQ-01 to REQ-05 | `python -m unittest discover -s tests` passes. |
+| 10 | Review the generated architecture. | — | No unnecessary complexity or duplicated logic (see Section 9). |
+
+**Scope of v1.0:** this plan covers REQ-01 to REQ-05 only. **REQ-06 (due-soon alerts and reader overdue summary) is out of scope for v1.0** and must not be implemented now. It will be added later in a separate feature branch (`feature/due-soon-alerts`) for the v1.1 release.
+
+**Key technical details from `requirements.md`:**
+
+- **Deterministic dates:** every operation that evaluates overdue status (listing overdue loans, blocking new loans for overdue readers and exporting the report) accepts an optional `reference_date` (`YYYY-MM-DD`). If it is omitted, `date.today()` is used.
+- **Markdown report:** the report is exported in Markdown (`.md`) to `reports/loan_report.md` and includes, for each loan, its ID, book title and ISBN, reader name and ID, reader email and phone, loan, due and return dates, and status (Active, Overdue or Returned).
+- **Configurable data directory:** the JSON files are stored in the directory set by the `BOOK_LOAN_DATA_DIR` environment variable (default `data/`), so Docker can mount a persistent volume there.
 
 All implementation tasks will be delegated to Antigravity CLI (`agy`), following the instructor's requirement that students must not write application code manually.
 
@@ -190,10 +204,13 @@ The following areas must be verified:
 The required test command is:
 
 ```bash
-python -m unittest
+python -m unittest discover -s tests
 ```
 
-Tests must be repeatable and independent of manual user interaction wherever possible.
+Tests must be repeatable and independent of manual user interaction wherever possible:
+
+- Tests that depend on dates must pass an explicit `reference_date`, so the results do not change with the day the tests are run.
+- Tests that use persistence must work on a temporary data directory, never on the real `data/` folder.
 
 ---
 
@@ -208,7 +225,14 @@ The repository layer will be responsible for:
 - Updating stored information.
 - Handling missing or invalid data files.
 
-The actual storage format and validation rules must follow `requirements.md`.
+The actual storage format and validation rules must follow `requirements.md`:
+
+- Data is stored in `books.json`, `readers.json` and `loans.json` inside the directory set by the `BOOK_LOAN_DATA_DIR` environment variable (default `data/`).
+- Missing directories or files are created automatically as empty collections (`[]`).
+- A malformed JSON file produces a clear error and is never overwritten.
+- Invalid operations do not modify the stored JSON files.
+
+The loan report is a separate output: it is exported in Markdown to `reports/loan_report.md` (REQ-05) and is not part of the stored data.
 
 Docker execution must preserve the data through a persistent volume, allowing saved information to survive container replacement.
 
@@ -225,9 +249,9 @@ The Docker configuration must:
 - Configure the working directory.
 - Provide the application entry point.
 - Support execution of the test suite.
-- Use persistent storage for application data.
+- Use persistent storage for application data: set `BOOK_LOAN_DATA_DIR=/app/data` and mount a volume there (for example `-v book_data:/app/data`).
 
-The application and its tests must both be executed inside Docker.
+The application and its tests (`python -m unittest discover -s tests`) must both be executed inside Docker.
 
 ---
 
