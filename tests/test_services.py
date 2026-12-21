@@ -1,10 +1,17 @@
 """Unit tests for LibraryService business rules (AC-01 to AC-04)."""
 
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from src.repositories import JsonBookRepository, JsonLoanRepository, JsonReaderRepository
+from src.repositories import (
+    DATA_DIR_ENV_VAR,
+    JsonBookRepository,
+    JsonLoanRepository,
+    JsonReaderRepository,
+)
 from src.services import LibraryService
 
 
@@ -197,6 +204,67 @@ class TestLibraryService(unittest.TestCase):
         content = report_path.read_text(encoding="utf-8")
         self.assertIn("Reference date: 2026-12-12", content)
         self.assertIn("No loans recorded.", content)
+
+    def test_export_markdown_report_defaults_to_data_dir_when_env_unset(self) -> None:
+        original_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as cwd_dir:
+            os.chdir(cwd_dir)
+            try:
+                env_without_data_dir = {
+                    key: value for key, value in os.environ.items() if key != DATA_DIR_ENV_VAR
+                }
+                with patch.dict(os.environ, env_without_data_dir, clear=True):
+                    written_path = self.service.export_loan_report(reference_date="2026-12-12")
+                expected_path = Path("data") / "reports" / "loan_report.md"
+                self.assertEqual(written_path, expected_path)
+                self.assertTrue((Path(cwd_dir) / expected_path).is_file())
+                self.assertFalse((Path(cwd_dir) / "reports" / "loan_report.md").exists())
+                content = (Path(cwd_dir) / expected_path).read_text(encoding="utf-8")
+                self.assertIn("# Loan Report", content)
+                self.assertIn("Reference date: 2026-12-12", content)
+            finally:
+                os.chdir(original_cwd)
+
+    def test_export_markdown_report_defaults_to_env_data_dir(self) -> None:
+        original_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as cwd_dir, tempfile.TemporaryDirectory() as env_dir:
+            os.chdir(cwd_dir)
+            try:
+                with patch.dict(os.environ, {DATA_DIR_ENV_VAR: env_dir}, clear=False):
+                    written_path = self.service.export_loan_report(reference_date="2026-12-12")
+                expected_path = Path(env_dir) / "reports" / "loan_report.md"
+                self.assertEqual(written_path, expected_path)
+                self.assertTrue(expected_path.is_file())
+                self.assertFalse((Path(cwd_dir) / "reports" / "loan_report.md").exists())
+            finally:
+                os.chdir(original_cwd)
+
+    def test_export_markdown_report_uses_explicit_service_data_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as explicit_dir, tempfile.TemporaryDirectory() as env_dir:
+            service = LibraryService(
+                self.book_repo,
+                self.reader_repo,
+                self.loan_repo,
+                data_dir=explicit_dir,
+            )
+            with patch.dict(os.environ, {DATA_DIR_ENV_VAR: env_dir}, clear=False):
+                written_path = service.export_loan_report(reference_date="2026-12-12")
+            expected_path = Path(explicit_dir) / "reports" / "loan_report.md"
+            self.assertEqual(written_path, expected_path)
+            self.assertTrue(expected_path.is_file())
+            self.assertFalse((Path(env_dir) / "reports" / "loan_report.md").exists())
+
+    def test_export_markdown_report_explicit_output_path_wins(self) -> None:
+        with tempfile.TemporaryDirectory() as env_dir, tempfile.TemporaryDirectory() as custom_dir:
+            explicit_path = Path(custom_dir) / "custom_report.md"
+            with patch.dict(os.environ, {DATA_DIR_ENV_VAR: env_dir}, clear=False):
+                written_path = self.service.export_loan_report(
+                    reference_date="2026-12-12",
+                    output_path=explicit_path,
+                )
+            self.assertEqual(written_path, explicit_path)
+            self.assertTrue(explicit_path.is_file())
+            self.assertFalse((Path(env_dir) / "reports" / "loan_report.md").exists())
 
     def test_req06_list_due_soon_loans_boundaries_and_sorting(self) -> None:
         self.service.register_book("111", "Book", "Author", 2020, "pocket", 10)
