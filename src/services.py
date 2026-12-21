@@ -21,10 +21,10 @@ from src.repositories import (
     LoanRepository,
     ReaderRepository,
     atomic_write_text,
+    resolve_data_dir,
 )
 
 MAX_ACTIVE_LOANS = 4
-DEFAULT_REPORT_PATH = Path("reports") / "loan_report.md"
 
 
 @dataclass(frozen=True)
@@ -67,10 +67,12 @@ class LibraryService:
         book_repo: BookRepository,
         reader_repo: ReaderRepository,
         loan_repo: LoanRepository,
+        data_dir: str | Path | None = None,
     ) -> None:
         self.book_repo = book_repo
         self.reader_repo = reader_repo
         self.loan_repo = loan_repo
+        self._data_dir = data_dir
 
     def register_book(
         self,
@@ -284,9 +286,13 @@ class LibraryService:
         reference_date: str | date | None = None,
         output_path: str | Path | None = None,
     ) -> Path:
-        """Export a Markdown report of all loans to reports/loan_report.md or output_path."""
+        """Export a Markdown report of all loans to <data_dir>/reports/loan_report.md or output_path."""
         ref_date = _resolve_reference_date(reference_date)
-        target_path = Path(output_path) if output_path is not None else DEFAULT_REPORT_PATH
+        target_path = (
+            Path(output_path)
+            if output_path is not None
+            else resolve_data_dir(self._data_dir) / "reports" / "loan_report.md"
+        )
 
         books_by_isbn = {book.isbn: book for book in self.book_repo.get_all()}
         readers_by_id = {reader.reader_id: reader for reader in self.reader_repo.get_all()}

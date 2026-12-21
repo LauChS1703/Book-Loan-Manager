@@ -9,6 +9,6 @@ WORKDIR /app
 COPY src/ ./src/
 COPY tests/ ./tests/
 
-RUN mkdir -p /app/data /app/reports
+RUN mkdir -p /app/data
 
 CMD ["python", "-m", "src.main"]
