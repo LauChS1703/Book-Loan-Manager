@@ -49,19 +49,23 @@ class TestBookLoanCLI(unittest.TestCase):
         original_cwd = Path.cwd()
         os.chdir(self.tmp_dir.name)
         try:
-            outputs = self._run_cli(
-                [
-                    "1", "978-0-13-235088-4", "Clean Code", "Robert C. Martin", "2008", "complete", "2",
-                    "4", "Ana Lopez", "ana@uni.edu", "+34600111222",
-                    "6", "R-001", "",
-                    "7", "978-0-13-235088-4", "R-001", "2026-12-01", "2026-12-10", "2026-12-01",
-                    "9", "2026-12-12",
-                    "10", "2026-12-12",
-                    "8", "L-001", "2026-12-12",
-                    "3",
-                    "0",
-                ]
-            )
+            env_without_data_dir = {
+                key: value for key, value in os.environ.items() if key != DATA_DIR_ENV_VAR
+            }
+            with patch.dict(os.environ, env_without_data_dir, clear=True):
+                outputs = self._run_cli(
+                    [
+                        "1", "978-0-13-235088-4", "Clean Code", "Robert C. Martin", "2008", "complete", "2",
+                        "4", "Ana Lopez", "ana@uni.edu", "+34600111222",
+                        "6", "R-001", "",
+                        "7", "978-0-13-235088-4", "R-001", "2026-12-01", "2026-12-10", "2026-12-01",
+                        "9", "2026-12-12",
+                        "10", "2026-12-12",
+                        "8", "L-001", "2026-12-12",
+                        "3",
+                        "0",
+                    ]
+                )
             joined = "\n".join(outputs)
             self.assertIn("Book registered: Clean Code (978-0-13-235088-4)", joined)
             self.assertIn("Reader registered: R-001 - Ana Lopez", joined)
@@ -69,13 +73,14 @@ class TestBookLoanCLI(unittest.TestCase):
             self.assertIn("Active loans: 0 | Overdue loans: 0", joined)
             self.assertIn("Loan registered: L-001 (due 2026-12-10)", joined)
             self.assertIn("L-001 | ISBN: 978-0-13-235088-4 | Reader: R-001", joined)
-            self.assertIn("Report exported to reports/loan_report.md", joined)
+            self.assertIn("Report exported to data/reports/loan_report.md", joined)
             self.assertIn("Loan returned: L-001 on 2026-12-12", joined)
             self.assertIn("available: 2/2", joined)
             self.assertIn("Goodbye.", joined)
 
-            report_file = Path(self.tmp_dir.name) / "reports" / "loan_report.md"
+            report_file = Path(self.tmp_dir.name) / "data" / "reports" / "loan_report.md"
             self.assertTrue(report_file.exists())
+            self.assertFalse((Path(self.tmp_dir.name) / "reports" / "loan_report.md").exists())
             self.assertIn("Overdue", report_file.read_text(encoding="utf-8"))
         finally:
             os.chdir(original_cwd)
@@ -147,6 +152,21 @@ class TestBookLoanCLI(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             self.assertIn("Goodbye.", "\n".join(outputs))
             self.assertTrue((Path(env_dir) / "books.json").exists())
+
+    def test_main_option_10_exports_report_to_env_data_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as env_dir:
+            outputs: list[str] = []
+            inputs = iter(["10", "2026-12-12", "0"])
+            with patch.dict(os.environ, {DATA_DIR_ENV_VAR: env_dir}, clear=False):
+                exit_code = main(
+                    input_fn=lambda _prompt: next(inputs),
+                    output_fn=outputs.append,
+                )
+            expected_report = Path(env_dir) / "reports" / "loan_report.md"
+            self.assertEqual(exit_code, 0)
+            self.assertIn(f"Report exported to {expected_report.as_posix()}", "\n".join(outputs))
+            self.assertTrue(expected_report.is_file())
+            self.assertIn("Reference date: 2026-12-12", expected_report.read_text(encoding="utf-8"))
 
     def test_main_aborts_safely_on_corrupted_json(self) -> None:
         with tempfile.TemporaryDirectory() as bad_dir:

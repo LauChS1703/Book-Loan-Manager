@@ -34,7 +34,7 @@ def main(
         report_error(f"Error: {exc}")
         return 1
 
-    service = LibraryService(book_repo, reader_repo, loan_repo)
+    service = LibraryService(book_repo, reader_repo, loan_repo, data_dir=resolved_dir)
     cli = BookLoanCLI(service, input_fn=input_fn, output_fn=output_fn)
     cli.run()
     return 0

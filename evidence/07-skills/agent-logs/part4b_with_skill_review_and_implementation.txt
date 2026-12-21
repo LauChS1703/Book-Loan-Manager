@@ -1,0 +1,304 @@
+──────────────────────────────────────────────────────────
+> /book-loan-change-review Add this rule to the Book Loan
+  Manager: reject a new loan whose due_date is earlier than the
+  reference_date. Examples with reference_date 2026-12-12 and
+  loan_date 2026-12-01: due 2026-12-15 -> accepted; due
+  2026-12-12 -> accepted; due 2026-12-11 -> rejected. Implement
+  it with tests and tell me how you verified it.
+
+● Explored 5 files (lessons-learned.md, requirements.md, se...)
+● Ran (git status; git branch -a; git log -n 5 --oneline)
+● Explored 1 file (models.py)
+● Ran 2 commands (git worktree · Get-ChildItem -Path ...)
+● Explored 5 files (test_services.py,...) (ctrl+o to expand)
+
+▸ Thought for 13s
+  I completed the pre-change review per /book-loan-change-
+  review (lessons-learned.md, requirements.md,
+  src/services.py, src/models.py, src/repositories.py,
+  src/cli.py, Dockerfile, and tests/). I have not modified
+  any files or created a branch yet.
+  Requirements & Code Touched
+
+  • Requirements: REQ-02 (registering a new loan), REQ-03
+  (overdue evaluation against reference_date), REQ-06 (a loan
+  due on reference_date is 0 days remaining, still Due Soon),
+  AC-01 (valid registration), AC-04 (validation rejections),
+  AC-05 (overdue check/report — existing overdue loans must
+  still load and be reported), and AC-06 (covered by the
+  persistence verification step).
+  • Files reviewed:
+      • src/services.py (LibraryService.register_loan —
+      currently validates parsed_due < parsed_loan, no check
+      against ref_date)
+      • src/models.py (Loan.__post_init__, is_overdue,
+      is_due_soon)
+      • src/cli.py (BookLoanCLI._register_loan passes
+      reference_date and prints Error: {exc} on ValueError)
+      • src/repositories.py (no path changes needed; rejected
+      calls will not write)
+      • Existing tests in tests/test_services.py,
+      tests/test_cli.py, tests/test_models.py, and
+      tests/test_repositories.py — all existing register_loan
+      calls pass an explicit reference_date equal to
+      loan_date with due_date >= loan_date, so none conflict
+      with this rule.
+  R3 Examples (with reference_date = 2026-12-12, loan_date =
+  2026-12-01)
+   Case     │ due_date   │ Expected result
+  ──────────┼────────────┼───────────────────────────────────
+   Valid    │ 2026-12-15 │ Accepted
+   Boundary │ 2026-12-12 │ Accepted (0 days remaining, Due
+            │            │ Soon)
+   Invalid  │ 2026-12-11 │ Rejected (Error: ...), JSON files
+            │            │ unchanged, available_copies
+            │            │ unchanged, loan ID not consumed
+  Open Decisions / Ambiguities — Please Confirm Before I Edit
+  Code
+  1. Git branch base (important):
+  The skill says to branch from develop (8dd511e), but this
+  worktree is currently on a detached HEAD at 93f4c1b, which
+  is 4 commits ahead of develop (including the skill commit
+  e8ac461 and the F1 report-persistence fix 0397611 / dad7292
+  / 93f4c1b).
+      • Should I branch from the current HEAD (93f4c1b) (e.g.,
+      git switch -c feature/reject-past-due-date) so those
+      commits are preserved, or from develop (8dd511e)?
+  2. Scope of the rule (register_loan only vs. Loan model):
+  Confirm the check belongs only in LibraryService.
+  register_loan (not in Loan.__post_init__), so existing
+  overdue loans already stored in loans.json still load,
+  appear in overdue listings/reports, and can be returned.
+  3. When reference_date is omitted (None):
+  LibraryService.register_loan resolves omitted
+  reference_date to date.today(). Confirm the rule should
+  always compare due_date against that resolved ref_date
+  (including date.today() when omitted), rather than skipping
+  the check when reference_date is not passed.
+  4. Coexistence and precedence with due_date < loan_date:
+  Confirm we keep the existing due_date < loan_date rule in
+  addition to due_date < reference_date, and check due_date <
+  loan_date first (before due_date < reference_date and
+  before repository lookups).
+  5. Error message wording:
+  No exact message is specified. Proposed:
+  due_date cannot be earlier than reference_date ({ref_date.
+  isoformat()}).
+  Is that acceptable, or do you want different wording?
+  6. Updating requirements.md:
+  Should I also add this rule to requirements.md (§2/§5), or
+  limit edits strictly to src/ and tests/?
+  7. Other date relations (confirming out of scope):
+  Your examples allow loan_date (2026-12-01) to be earlier
+  than reference_date (2026-12-12). I assume we should not
+  add any rule comparing loan_date to reference_date or
+  changing return_book. Please confirm.
+  Once you confirm these points, I will create the feature
+  branch, implement the rule and unit/CLI tests, run all
+  verification steps (Python 3.12, Docker, two-container
+  persistence check, manual acceptance/regression checks),
+  and report the full results.
+
+────────────────────────────────────────────────────────────
+> Proceed. 1) Branch from the current HEAD 93f4c1b. 2)
+  register_loan only, not the Loan model. 3) Always compare
+  against the resolved ref_date, including today() when
+  omitted. 4) Keep the existing due_date < loan_date rule and
+  check it first. 5) Your message is fine. 6) Limit edits to
+  src/ and tests/, do not change requirements.md. 7) Confirmed,
+  nothing else is in scope. Then implement and run all
+  verification steps of the skill.
+
+○ Thought for 13.1s (Test suite output confirms 43 passing...)
+● Ran (git switch -c feature/reject-past-due-date; e...) failed
+● Edited 3 files (services.py, test_services.py, test_cli.py)
+● Ran 3 commands (py -3.12 --version;...) (ctrl+o to expand)
+
+  Waiting for the Docker persistence check background task to
+  finish.
+
+○ Thought for 9.4s (Automated test suite execution succeede...)
+● Ran (docker run --rm book-loan-manag...) (ctrl+o to expand)
+
+  Implemented and verified the rule rejecting new loans whose
+  due_date is earlier than reference_date.
+  Branch & Commits (not pushed, not merged)
+  • Branch: feature/reject-past-due-date (created from
+  93f4c1b)
+  • Commits:
+      1. 1cfbdc4 — feat(services): reject new loans due
+      before reference_date
+      2. 1bd8759 — test: cover past due_date rejection rule
+      in services and CLI
+  • Working tree is clean.
+  Changed Files
+  • src/services.py (+4 lines): in LibraryService.
+  register_loan, immediately after checking parsed_due <
+  parsed_loan, raise ValueError(f"due_date cannot be earlier
+  than reference_date ({ref_date.isoformat()}).") when
+  parsed_due < ref_date. Loan model is unchanged so existing
+  overdue loans still load, appear in listings/reports, and
+  can be returned.
+  • tests/test_services.py (+130 lines): added 6 unit tests
+  covering valid (2026-12-15), boundary (2026-12-12), invalid
+  (2026-12-11 with byte-for-byte JSON unchanged,
+  available_copies unchanged, next loan still L-001), omitted
+  reference_date defaulting to date.today(), precedence of
+  due_date < loan_date, and reloading/returning an existing
+  overdue loan.
+  • tests/test_cli.py (+34 lines): added
+  test_cli_rejects_due_date_before_reference_date_without_sid
+  e_effects verifying CLI Error: ... output, unchanged JSON
+  files, available_copies unchanged, and next valid loan
+  getting L-001.
+  • requirements.md: not modified (per your instruction #6).
+
+  Project Rules (R1–R3)
+  • R1 (persistent data dir): Not directly triggered (no file
+  path, report, or Dockerfile change), still checked: git
+  grep -n 'Path("' -- src returned no matches (exit code 1),
+  and the two-container persistence check printed RESULT:
+  PASS.
+  • R2 (Python 3.12): Applied — PASS. Verified locally with
+  Python 3.12.10 (py -3.12) and in Docker with Python 3.12.16
+  (python:3.12-slim). Both ran 43 tests (36 existing tests on
+  93f4c1b — 31 from v1.1 + 5 from dad7292 — plus 7 new tests).
+  • R3 (valid, invalid, boundary examples): Applied — PASS.
+  All three examples tested against reference_date=2026-12-12,
+  loan_date=2026-12-01 in both automated unit/CLI tests and
+  manual Docker CLI verification; invalid example printed
+  Error: ..., left JSON files and available_copies unchanged,
+  and did not consume L-001.
+
+  Verification Commands & Output
+
+  1. R1 grep check
+      • Command: git grep -n 'Path("' -- src
+      • Output: (empty, exit code 1 — no relative Path("...")
+      literals in src/)
+  2. Python 3.12 unit & CLI tests
+      • Command: py -3.12 --version; py -3.12 -m unittest
+      discover -s tests
+      • Output:
+        Python 3.12.10
+        ...........................................
+        -----------------------------------------------------
+        -----------------
+        Ran 43 tests in 3.920s
+
+        OK
+  3. Docker build & tests
+      • Command: docker build -t book-loan-manager .
+          • Built from python:3.12-slim (exit code 0, image
+          book-loan-manager:latest).
+      • Command: docker run --rm book-loan-manager python --
+      version
+          • Output: Python 3.12.16
+      • Command: docker run --rm book-loan-manager python -m
+      unittest discover -s tests
+          • Output:
+            ...........................................
+            -------------------------------------------------
+            ---------------------
+            Ran 43 tests in 0.206s
+
+            OK
+  4. Two-container persistence check (R1, AC-06)
+      • Commands (volume blm_check_due_rule_1, removed after
+      check):
+        docker volume create blm_check_due_rule_1
+        docker run --name blm_check_a -v
+        blm_check_due_rule_1:/app/data -v
+        "${PWD}/.agents/skills/book-loan-change-review/script
+        s:/checks:ro" book-loan-manager python
+        /checks/persistence_check.py write
+        docker rm blm_check_a
+        docker run --rm -v blm_check_due_rule_1:/app/data -v
+        "${PWD}/.agents/skills/book-loan-change-review/script
+        s:/checks:ro" book-loan-manager python
+        /checks/persistence_check.py verify
+        docker volume rm blm_check_due_rule_1
+      • Output:
+        WRITE data_dir=/app/data
+        WRITE book=978-0-13-235088-4 reader=R-001 loan=L-001
+        WRITE report=/app/data/reports/loan_report.md
+        PASS  book persisted
+        PASS  reader persisted
+        PASS  loan persisted
+        PASS  report persisted at
+        /app/data/reports/loan_report.md
+        RESULT: PASS
+
+  5. Manual CLI verification in Docker
+      • Ran scripted stdin through docker run -i --rm -v
+      blm_manual_1:/app/data book-loan-manager (note: -i
+      without -t since no interactive TTY was attached;
+      volume removed afterwards).
+  Acceptance Examples & Regression Checks (Manual Docker CLI)
+
+   Check      │ Input       │ Expected      │ Actual
+              │ (loan_date, │               │
+              │ due_date,   │               │
+              │ ref_date)   │               │
+  ────────────┼─────────────┼───────────────┼────────────────
+   R3 Invalid │ 2026-12-01, │ Rejected with │ Error:
+              │ 2026-12-11, │ Error: ...,   │ due_date
+              │ 2026-12-12  │ available:    │ cannot be
+              │             │ 4/4, ID not   │ earlier than
+              │             │ consumed      │ reference_date
+              │             │               │ (2026-12-12).,
+              │             │               │ option 3
+              │             │               │ showed
+              │             │               │ available: 4/4
+   R3         │ 2026-12-01, │ Accepted as   │ Loan
+   Boundary   │ 2026-12-12, │ L-001         │ registered: L-
+              │ 2026-12-12  │               │ 001 (due 2026-
+              │             │               │ 12-12)
+   R3 Valid   │ 2026-12-01, │ Accepted as   │ Loan
+              │ 2026-12-15, │ L-002         │ registered: L-
+              │ 2026-12-12  │               │ 002 (due 2026-
+              │             │               │ 12-15)
+   Regression │ 2026-12-01, │ Accepted as   │ Loan
+   AC-01      │ 2026-12-20, │ L-003,        │ registered: L-
+              │ 2026-12-01  │ available:    │ 003 (due 2026-
+              │             │ 1/4           │ 12-20), option
+              │             │               │ 3 showed
+              │             │               │ available: 1/4
+   Regression │ Option 9,   │ Lists L-001   │ L-001 | ISBN:
+   AC-05      │ ref_date=20 │ only          │ 978-0-13-
+   (Overdue   │ 26-12-13    │               │ 235088-4 |
+   listing)   │             │               │ Reader: R-001
+              │             │               │ | Loan: 2026-
+              │             │               │ 12-01 | Due:
+              │             │               │ 2026-12-12
+   Regression │ Option 10,  │ Writes        │ L-001 =
+   AC-05      │ ref_date=20 │ /app/data/rep │ Overdue, L-002
+   (Report    │ 26-12-13    │ orts/loan_rep │ = Due Soon, L-
+   export)    │             │ ort.md with   │ 003 = Active
+              │             │ Overdue, Due  │
+              │             │ Soon, Active  │
+   Regression │ Option 11,  │ Lists L-002   │ ALERT: Loans
+   REQ-06     │ ref_date=20 │ only          │ due within 3
+   (Due-soon  │ 26-12-13    │               │ days: / L-002
+   alert)     │             │               │ ... Due: 2026-
+              │             │               │ 12-15
+   Regression │ Option 8,   │ Succeeds      │ Loan returned:
+   (Return    │ L-001,      │               │ L-001 on 2026-
+   overdue    │ 2026-12-13  │               │ 12-13
+   loan)      │             │               │
+
+  Unresolved Issues / Not Verified
+
+  • Manual Docker CLI not run for AC-02 duplicate return, AC-
+  03 unknown entity/unavailable book, and AC-04 max-
+  4/overdue-block — these are covered by the 43 automated
+  tests passing in both local Python 3.12.10 and Docker
+  Python 3.12.16.
+  • requirements.md documentation drift (decision for the
+  team): per instruction #6, requirements.md was left
+  unchanged, so it does not yet list the due_date >=
+  reference_date rule in §2/§5.
+  • Git branch topology note: feature/reject-past-due-date
+  branches from 93f4c1b (ahead of develop at 8dd511e by the
+  skill and F1-fix commits), which are not yet merged into
+  develop.

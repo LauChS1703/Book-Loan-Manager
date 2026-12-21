@@ -21,6 +21,7 @@ This folder keeps the real evidence of how the project was specified, planned, b
 | `04-docker/` | Package & verify | `docker build`/`run` outputs, tests inside Docker, acceptance checks AC-01 to AC-06, persistence check. |
 | `05-gitflow/` | GitFlow | Branches, commits, pull requests, reviews, tags and deviations from GitFlow. |
 | `06-v1.1/` | Change | REQ-06 implemented in a new branch and the v1.1 release. |
+| `07-skills/` | Skills Practice | Project skill `book-loan-change-review`, report-path fix with the skill, comparison with and without the skill, report. |
 
 ## Index
 
@@ -48,3 +49,11 @@ This folder keeps the real evidence of how the project was specified, planned, b
 | 2026-12-12 | `03-agent-v1.0/2026-12-12_04_agent-final-summary-part1.png`, `..._05_...part2.png` | Delegate | Agent (captured by Person 3) | Screenshots of the agent's final v1.0 summary (commits, 27 tests OK, Python 3.14 note, Docker not verified). |
 | 2026-12-13 | `06-v1.1/2026-12-13_04_docker-tests-and-quota.md` | Verify v1.1 | Person 3 | Docker build and 31 tests OK inside the container (Python 3.12); agent quota: 39% left after 4 prompts. |
 | 2026-12-13 | `06-v1.1/2026-12-13_05_agent-final-summary-part1.png`, `..._06_...part2.png` | Change v1.1 | Agent (captured by Person 3) | Screenshots of the agent's final v1.1 summary, including the list of modified v1.0 tests. |
+| 2026-12-21 | `07-skills/2026-12-21_00_plan-and-prompts.md` | Skills Practice | Person 4 | Plan, task definitions with examples and prompts for Parts 1–4. |
+| 2026-12-21 | `07-skills/2026-12-21_01_starting-state-and-findings.md` | Skills Practice | Person 4 | Clean start on `8dd511e` (31 tests OK, Python 3.12 and Docker); F1 reproduced with the skill's check (`RESULT: FAIL`); findings F1–F3. |
+| 2026-12-21 | `07-skills/2026-12-21_02_skill-created-and-loaded.md` | Skills Practice | Person 4 + agent | Skill committed (`e8ac461`), discovered as `/book-loan-change-review`, explicitly invoked; agent lists the skill files and applies R1–R3; quota. |
+| 2026-12-21 | `07-skills/2026-12-21_03_improvement-report-in-volume.md` | Skills Practice | Agent (commits `0397611`–`93f4c1b`), verified by Person 4 | Report written to `<BOOK_LOAN_DATA_DIR>/reports/`; independent check: persistence `FAIL` → `PASS`, 36 tests OK host and Docker, AC-02/AC-03 regressions OK. |
+| 2026-12-21 | `07-skills/2026-12-21_04_comparison-with-and-without-skill.md`, `…_04a_baseline-without-skill.diff`, `…_04b_with-skill.diff` | Skills Practice | Agent (two runs), verified by Person 4 | Same task on `93f4c1b` with and without the skill: equal correctness, better verification and Git discipline with the skill, 1 extra intervention and ≈10.7 % quota. |
+| 2026-12-21 | `07-skills/2026-12-21_05_out-of-scope-request.md` | Skills Practice | Agent, observed by Person 4 | README-only request: skill not loaded, no extra steps. |
+| 2026-12-21 | `07-skills/2026-12-21_06_skills-practice-report.md` | Skills Practice | Person 4 | Report: finding → rule → agent action → verification, comparison, limits, reuse. |
+| 2026-12-21 | `07-skills/agent-logs/`, `07-skills/screenshots/` | Skills Practice | Agent (captured by Person 4) | Full agent transcripts and screenshots (skill discovery, quota, permission requests). |

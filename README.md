@@ -66,12 +66,16 @@ Application data is stored in three JSON files:
 data/
 ├── books.json
 ├── readers.json
-└── loans.json
+├── loans.json
+└── reports/
+    └── loan_report.md
 ```
 
 The data directory can be configured through the `BOOK_LOAN_DATA_DIR` environment variable.
 
 By default, the application uses `data/`.
+
+Exported Markdown loan reports are stored in `<BOOK_LOAN_DATA_DIR>/reports/loan_report.md` (defaulting to `data/reports/loan_report.md`) so they live alongside the JSON files.
 
 Missing directories and JSON files are automatically initialized with empty collections.
 
@@ -166,7 +170,7 @@ Build the Docker image from the repository root:
 docker build -t book-loan-manager .
 ```
 
-Run the interactive CLI application inside Docker with a persistent data volume mounted at `/app/data` (`BOOK_LOAN_DATA_DIR=/app/data`):
+Run the interactive CLI application inside Docker with a persistent data volume mounted at `/app/data` (`BOOK_LOAN_DATA_DIR=/app/data`). Both the JSON files and the exported report (`/app/data/reports/loan_report.md`) are stored inside this volume and survive container replacement:
 
 ```bash
 docker run -it --rm -v book_data:/app/data book-loan-manager
