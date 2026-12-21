@@ -51,7 +51,7 @@
 - **REQ-02 — Loans & Returns:** Register a new loan with `loan_date` and `due_date` (decrementing `available_copies` by 1) and record a book return with `return_date` (incrementing `available_copies` by 1).
 - **REQ-03 — Listings:** List all available books (`available_copies > 0`) and list all overdue loans for a given `reference_date` (defaulting to today).
 - **REQ-04 — Local JSON Persistence:** Store books, readers, and loans in local JSON files (`books.json`, `readers.json`, `loans.json`) inside the data directory.
-- **REQ-05 — Markdown Loan Report Export:** Export a loan report to `reports/loan_report.md` (or a configurable reports path) containing each loan's ID, book title/ISBN, reader name/ID, reader contact (`email` and `phone`), `loan_date`, `due_date`, `return_date`, and status (`Active`, `Overdue`, or `Returned`).
+- **REQ-05 — Markdown Loan Report Export:** Export a loan report to `<BOOK_LOAN_DATA_DIR>/reports/loan_report.md` (defaulting to `data/reports/loan_report.md`, or `/app/data/reports/loan_report.md` in Docker; an explicit `output_path` overrides it) containing each loan's ID, book title/ISBN, reader name/ID, reader contact (`email` and `phone`), `loan_date`, `due_date`, `return_date`, and status (`Active`, `Overdue`, or `Returned`).
 
 ### Version 1.1 (Incremental GitFlow Change — Added After v1.0 Release)
 - **REQ-06 — Due-Soon Alerts & Reader Overdue Summary:**
@@ -95,7 +95,7 @@ Invalid inputs must be **rejected with a clear error message** without modifying
 - **AC-02 (Valid Return & Duplicate Return Rejection):** Return `L-001` on `2026-12-10` -> `available_copies` returns to `2`. Attempting to return `L-001` a second time is rejected with an error message, and `available_copies` remains `2`.
 - **AC-03 (Unknown Entity & Unavailable Book Rejection):** Attempting a loan for unknown reader `R-999` or unknown ISBN `000` is rejected. Borrowing a book with `available_copies == 0` is rejected.
 - **AC-04 (Format & Limit Validation):** Reject `publication_year=2099`, `email="invalid"`, `phone="123"`, or `due_date="2026-02-30"`. Reject a 5th active loan for a reader who already has 4 active loans, and reject a new loan if the reader has an overdue loan.
-- **AC-05 (Deterministic Overdue Check & Markdown Export):** Given an active loan with `due_date=2026-12-10`, checking overdue loans with `reference_date=2026-12-12` lists it as overdue, and exporting the report writes `reports/loan_report.md` with reader contact details and `Overdue` status.
+- **AC-05 (Deterministic Overdue Check & Markdown Export):** Given an active loan with `due_date=2026-12-10`, checking overdue loans with `reference_date=2026-12-12` lists it as overdue, and exporting the report writes `<BOOK_LOAN_DATA_DIR>/reports/loan_report.md` (default `data/reports/loan_report.md`) with reader contact details and `Overdue` status.
 - **AC-06 (Docker Persistence):** Start the Docker container with a mounted data volume, add a book and a reader, stop and remove the container, start a new container with the same volume, and verify the book and reader are still present.
 
 ---
