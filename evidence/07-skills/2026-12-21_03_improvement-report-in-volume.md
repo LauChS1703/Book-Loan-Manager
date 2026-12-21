@@ -38,7 +38,7 @@ git diff 8dd511e..HEAD --stat  (code part)
 - No change to report content, CLI, repositories or models.
 - Design note: the service now knows the data directory (before, only repositories did). This is a small SRP compromise, chosen as the smallest change because the report was already written by the service.
 
-## Independent verification (run by Yousef, not by the agent)
+## Independent verification (run by Person 4, not by the agent)
 
 ```text
 PS> py -3.12 -m unittest discover -s tests

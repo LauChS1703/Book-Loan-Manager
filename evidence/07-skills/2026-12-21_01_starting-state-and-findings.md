@@ -1,7 +1,7 @@
 # 01 — Starting state and the three findings (Part 1)
 
 - **Date:** 2026-12-21
-- **Performed by:** Yousef (Person 4), working alone on the Skills Practice
+- **Performed by:** Person 4
 - **Starting commit:** `8dd511e` (`develop`, merge of PR #7, v1.1)
 - **Branch for this work:** `feature/skills-practice`, created from `develop`
 - **Environment:** Windows, PowerShell, Docker Desktop, Python 3.12.10 (host, `py -3.12`), `python:3.12-slim` (container, Python 3.12.16)

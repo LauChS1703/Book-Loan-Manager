@@ -37,7 +37,7 @@
 
 Answers given to B (chosen to match what A had decided implicitly, so that both get the same scope): branch from current HEAD; rule only in `register_loan`; compare with the resolved `ref_date` incl. `today()`; keep `due_date < loan_date` first; proposed message is fine; edit only `src/` and `tests/`; nothing else in scope.
 
-## Independent checks (same for both, run by Yousef)
+## Independent checks (same for both, run by Person 4)
 
 ```text
 git -C ..\blm-baseline diff --stat     src/services.py +2 · tests/test_cli.py +19 · tests/test_services.py +66   (uncommitted)

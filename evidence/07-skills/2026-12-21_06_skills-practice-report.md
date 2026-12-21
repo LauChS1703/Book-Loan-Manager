@@ -1,12 +1,12 @@
 # Skills Practice — Turning project mistakes into a reusable workflow
 
-**Project:** Book Loan Manager (HPI Unit 3.6 Agents Practice) · **Author:** Yousef Ahmed · **Date:** 21 December 2026
+**Project:** Book Loan Manager (HPI Unit 3.6 Agents Practice) · **Team:** Laura Chevarría, Álvaro Ginés, Sergio Medina, Yousef Ahmed, Daniel Betancor · **Date:** 21 December 2026
 **Skill:** `.agents/skills/book-loan-change-review/` · **Agent:** Antigravity CLI 1.5.25, Gemini Helium (High)
 **Commits:** start `8dd511e` (v1.1 on `develop`) → skill `e8ac461` → improvement `0397611`, `dad7292`, `93f4c1b` on `feature/skills-practice`
 
 ## 1. Starting point
 
-From a clean checkout of `develop` (`8dd511e`) the 31 tests pass with Python 3.12.10 and inside `python:3.12-slim`. From the critical report and the evidence of the Agents Practice I chose three findings, each reproducible in the repository:
+From a clean checkout of `develop` (`8dd511e`) the 31 tests pass with Python 3.12.10 and inside `python:3.12-slim`. From the critical report and the evidence of the Agents Practice we chose three findings, each reproducible in the repository:
 
 | Finding | Type | Evidence |
 |---|---|---|
@@ -24,7 +24,7 @@ From a clean checkout of `develop` (`8dd511e`) the 31 tests pass with Python 3.1
 
 ## 3. The improvement (Part 3)
 
-I defined the expected behaviour before prompting: the report goes to `<BOOK_LOAN_DATA_DIR>/reports/loan_report.md`, an explicit `output_path` still wins, content unchanged; E1 (Docker, container replaced), E2 (no variable → `data/reports/`), E3 (explicit path). The agent first reviewed in `plan` mode and asked 6 questions; I decided them (optional `data_dir` in `LibraryService`, remove `/app/reports`, update README/requirements, stay on the branch). It then made 3 commits without pushing. I inspected the diff: 2 lines in `main.py`, 12 in `services.py`, 1 in the Dockerfile, no change to report content, CLI or repositories. One trade-off remains: the service now knows the data directory, a small SRP compromise accepted for the smallest change. Deviations I recorded: one failed agent command during review, and in its own AC-01 check it used another due date than `requirements.md`.
+We defined the expected behaviour before prompting: the report goes to `<BOOK_LOAN_DATA_DIR>/reports/loan_report.md`, an explicit `output_path` still wins, content unchanged; E1 (Docker, container replaced), E2 (no variable → `data/reports/`), E3 (explicit path). The agent first reviewed in `plan` mode and asked 6 questions; we decided them (optional `data_dir` in `LibraryService`, remove `/app/reports`, update README/requirements, stay on the branch). It then made 3 commits without pushing. We inspected the diff: 2 lines in `main.py`, 12 in `services.py`, 1 in the Dockerfile, no change to report content, CLI or repositories. One trade-off remains: the service now knows the data directory, a small SRP compromise accepted for the smallest change. Deviations we recorded: one failed agent command during review, and in its own AC-01 check it used another due date than `requirements.md`.
 
 ## 4. Does the skill help? (Part 4)
 
@@ -42,13 +42,13 @@ Same commit (`93f4c1b`), two disposable worktrees, same agent, model, version an
 
 **Out of scope.** A README-only request did not load the skill and added no test or Docker steps, so the description needed no revision.
 
-**Limits.** One run per condition with a non-deterministic model proves nothing general. The baseline saw the deleted skill files in `git status` (it says it ignored them). My answers to the skill run's questions added knowledge, although I chose them to match what the baseline did implicitly. The task exercised R3, not R1, where the baseline may be weaker.
+**Limits.** One run per condition with a non-deterministic model proves nothing general. The baseline saw the deleted skill files in `git status` (it says it ignored them). Our answers to the skill run's questions added knowledge, although we chose them to match what the baseline did implicitly. The task exercised R3, not R1, where the baseline may be weaker.
 
 ## 5. A rule that helped, one that was unnecessary
 
 - **Helped — R1 in Part 3.** The `git grep` check pointed the agent to the exact line that caused F1, and the two-container script turned a manual Docker demonstration from last time into a repeatable `FAIL → PASS`.
 - **Unnecessary — R3 in Part 3.** The agent itself classified R3 as "not relevant" (no date or validation rule changed), which was correct; the rule cost nothing there.
-- **Partly over-applied — "Review first" in Part 4.** Seven questions for a two-line rule whose examples were fully specified. My revision: ask only questions not answered by the prompt or `requirements.md`, and add "update `requirements.md` when a rule is added" to R3.
+- **Partly over-applied — "Review first" in Part 4.** Seven questions for a two-line rule whose examples were fully specified. Our revision: ask only questions not answered by the prompt or `requirements.md`, and add "update `requirements.md` when a rule is added" to R3.
 
 ## 6. What the skill keeps and what each task still needs
 
