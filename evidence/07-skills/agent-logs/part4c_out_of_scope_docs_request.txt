@@ -1,0 +1,16 @@
+> Add one sentence to the README section "Development Workflow"
+  saying that pull requests must target the develop branch, not
+  main.
+
+○ Thought for 2.2s (Locating section 10 within the document...)
+● Explored 1 file (README.md)
+● Edited 1 file (README.md)
+● Ran (git diff README.md) (ctrl+o to expand)
+
+  Added the sentence to section 10. Development Workflow in
+  README.md:194:
+
+  │ Pull requests must target the develop branch, not main.
+
+  Confirmed via git diff README.md that only those lines
+  changed (+2/-0).

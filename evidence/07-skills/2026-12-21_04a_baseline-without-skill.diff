@@ -1,0 +1,124 @@
+﻿diff --git a/src/services.py b/src/services.py
+index 9d22c4f..1b4558b 100644
+--- a/src/services.py
++++ b/src/services.py
+@@ -171,6 +171,8 @@ class LibraryService:
+         parsed_due = parse_iso_date(due_date, "due_date")
+         if parsed_due < parsed_loan:
+             raise ValueError("due_date cannot be earlier than loan_date.")
++        if parsed_due < ref_date:
++            raise ValueError("due_date cannot be earlier than reference_date.")
+ 
+         book = self.book_repo.get_by_isbn(clean_isbn)
+         if book is None:
+diff --git a/tests/test_cli.py b/tests/test_cli.py
+index f0bf9b8..1958a51 100644
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -179,5 +179,24 @@ class TestBookLoanCLI(unittest.TestCase):
+             self.assertEqual(bad_file.read_text(encoding="utf-8"), "{broken json")
+ 
+ 
++    def test_cli_register_loan_due_date_vs_reference_date(self) -> None:
++        self.service.register_book("111", "Book One", "Author", 2020, "pocket", 2)
++        self.service.register_reader("Ana Lopez", "ana@uni.edu", "+34600111222")
++
++        outputs = self._run_cli(
++            [
++                "7", "111", "R-001", "2026-12-01", "2026-12-11", "2026-12-12",
++                "7", "111", "R-001", "2026-12-01", "2026-12-12", "2026-12-12",
++                "7", "111", "R-001", "2026-12-01", "2026-12-15", "2026-12-12",
++                "0",
++            ]
++        )
++        joined = "\n".join(outputs)
++        self.assertIn("Error: due_date cannot be earlier than reference_date.", joined)
++        self.assertIn("Loan registered: L-001 (due 2026-12-12)", joined)
++        self.assertIn("Loan registered: L-002 (due 2026-12-15)", joined)
++        self.assertEqual(self.service.book_repo.get_by_isbn("111").available_copies, 0)  # type: ignore[union-attr]
++
++
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/tests/test_services.py b/tests/test_services.py
+index 1cf3980..cff787b 100644
+--- a/tests/test_services.py
++++ b/tests/test_services.py
+@@ -1,5 +1,6 @@
+ """Unit tests for LibraryService business rules (AC-01 to AC-04)."""
+ 
++from datetime import date
+ import os
+ from pathlib import Path
+ import tempfile
+@@ -334,5 +335,70 @@ class TestLibraryService(unittest.TestCase):
+             self.service.get_reader_summary(reader.reader_id, reference_date="invalid-date")
+ 
+ 
++    def test_register_loan_rejects_due_date_before_reference_date(self) -> None:
++        self.service.register_book("111", "Book", "Author", 2020, "pocket", 3)
++        reader = self.service.register_reader("Ana", "ana@uni.edu", "+34600111222")
++
++        books_before = (self.data_dir / "books.json").read_text(encoding="utf-8")
++        loans_before = (self.data_dir / "loans.json").read_text(encoding="utf-8")
++
++        # due_date earlier than reference_date -> rejected without modifying storage
++        with self.assertRaisesRegex(ValueError, "due_date cannot be earlier than reference_date"):
++            self.service.register_loan(
++                "111",
++                reader.reader_id,
++                loan_date="2026-12-01",
++                due_date="2026-12-11",
++                reference_date="2026-12-12",
++            )
++        self.assertEqual((self.data_dir / "books.json").read_text(encoding="utf-8"), books_before)
++        self.assertEqual((self.data_dir / "loans.json").read_text(encoding="utf-8"), loans_before)
++
++        # due_date after reference_date -> accepted
++        loan_after = self.service.register_loan(
++            "111",
++            reader.reader_id,
++            loan_date="2026-12-01",
++            due_date="2026-12-15",
++            reference_date="2026-12-12",
++        )
++        self.assertEqual(loan_after.loan_id, "L-001")
++        self.assertEqual(loan_after.due_date, "2026-12-15")
++
++        # due_date equal to reference_date -> accepted
++        loan_same = self.service.register_loan(
++            "111",
++            reader.reader_id,
++            loan_date="2026-12-01",
++            due_date="2026-12-12",
++            reference_date="2026-12-12",
++        )
++        self.assertEqual(loan_same.loan_id, "L-002")
++        self.assertEqual(loan_same.due_date, "2026-12-12")
++        self.assertEqual(self.book_repo.get_by_isbn("111").available_copies, 1)  # type: ignore[union-attr]
++
++    def test_register_loan_rejects_due_date_before_default_today_reference(self) -> None:
++        self.service.register_book("111", "Book", "Author", 2020, "pocket", 2)
++        reader = self.service.register_reader("Ana", "ana@uni.edu", "+34600111222")
++
++        with patch("src.services.date") as mock_date:
++            mock_date.today.return_value = date(2026, 12, 12)
++            with self.assertRaisesRegex(ValueError, "due_date cannot be earlier than reference_date"):
++                self.service.register_loan(
++                    "111",
++                    reader.reader_id,
++                    loan_date="2026-12-01",
++                    due_date="2026-12-11",
++                )
++            loan = self.service.register_loan(
++                "111",
++                reader.reader_id,
++                loan_date="2026-12-01",
++                due_date="2026-12-12",
++            )
++        self.assertEqual(loan.loan_id, "L-001")
++        self.assertEqual(loan.due_date, "2026-12-12")
++
++
+ if __name__ == "__main__":
+     unittest.main()

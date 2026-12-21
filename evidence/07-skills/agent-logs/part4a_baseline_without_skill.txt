@@ -1,0 +1,62 @@
+> Add this rule to the Book Loan Manager: reject a new loan
+  whose due_date is earlier than the reference_date. Examples
+  with reference_date 2026-12-12 and loan_date 2026-12-01: due
+  2026-12-15 -> accepted; due 2026-12-12 -> accepted; due
+  2026-12-11 -> rejected. Implement it with tests and tell me
+  how you verified it.
+
+○ Thought for 19.7s (Working tree state indicates deleted s...)
+● Ran (Get-ChildItem -Recurse -File | Where-Object { $_.Ful...)
+● Explored 10 files (models.py, repositories.py, services.p...)
+… 4 more actions (3 edits, 1 command) …
+● Ran (python -m unittest discover -s tests -v; git diff --...)
+● Explored 1 file (output.txt) (ctrl+o to expand)
+
+▸ Thought for 3s
+  Added the rule rejecting any new loan whose due_date is
+  earlier than reference_date in
+  LibraryService.register_loan, leaving Loan model
+  deserialization untouched so existing/historical overdue
+  loans continue to load, display, and be returned normally.
+  Changes Made
+  • src/services.py:172-176: Added if parsed_due < ref_date:
+  raise ValueError("due_date cannot be earlier than
+  reference_date.") in LibraryService.register_loan, right
+  after the existing parsed_due < parsed_loan check and
+  before any repository writes. Because ref_date is resolved
+  via _resolve_reference_date(reference_date), this covers
+  both explicit reference_date values and the default date.
+  today().
+  • tests/test_services.py:338-400:
+      •
+      test_register_loan_rejects_due_date_before_reference_da
+      te: verifies with reference_date="2026-12-12" and
+      loan_date="2026-12-01" that 2026-12-11 raises
+      ValueError without modifying books.json or loans.json,
+      while 2026-12-15 and 2026-12-12 are accepted and
+      decrement available_copies.
+      •
+      test_register_loan_rejects_due_date_before_default_toda
+      y_reference: verifies the same boundary (2026-12-11
+      rejected, 2026-12-12 accepted) when reference_date is
+      omitted and src.services.date.today() returns 2026-12-
+      12.
+  • tests/test_cli.py:182-198:
+      • test_cli_register_loan_due_date_vs_reference_date:
+      exercises CLI option 7 with all three examples (2026-
+      12-11 prints Error: due_date cannot be earlier than
+      reference_date., 2026-12-12 registers L-001, 2026-12-15
+      registers L-002, and available_copies goes from 2 to 0).
+
+
+  Verification
+
+  1. Ran the full test suite:
+    python -m unittest discover -s tests -v
+  Result: Ran 39 tests in 1.914s — OK (all 36 existing tests
+  plus the 3 new tests passed).
+  2. Reviewed git diff -- src tests to confirm the change is
+  minimal and scoped strictly to src/services.py,
+  tests/test_services.py, and tests/test_cli.py. (Note: pre-
+  existing unstaged deletions under .agents/skills/ were left
+  untouched.)
